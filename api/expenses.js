@@ -21,6 +21,3 @@ export default async function handler(req,res){
     return res.json({ok:true});
   }catch(error){return res.status(500).json({error:'Cloud storage unavailable'})}
 }
-
-
-    
