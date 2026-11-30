@@ -10,7 +10,7 @@ A serverless roommate expense dashboard for Kushal and Keshav.
 
 ## Configuration
 
-A connected Blob store provides `BLOB_READ_WRITE_TOKEN`. For local work, copy `.env.example` to `.env` and add a Blob token.
+A connected Blob store provides `BLOB_READ_WRITE_TOKEN`. For local work, copy `.env.example` to `.env`, add a Blob token, and set `SETTLEMENT_PIN` to protect monthly settlement and restore actions.
 
 ## Run and test
 

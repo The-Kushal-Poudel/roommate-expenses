@@ -6,3 +6,4 @@ node_modules/
 work/
 coverage/
 .DS_Store
+.vercel
