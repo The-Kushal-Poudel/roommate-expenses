@@ -36,7 +36,7 @@ function ensureAppEnhancements(){
   if(!document.querySelector('#settlementAction'))settlement.insertAdjacentHTML('beforeend','<div class="settlement-action"><small id="settlementStatus">No settlement recorded yet</small><button id="settlementAction" type="button">Mark balance reviewed</button></div>');
   $('settlementAction').onclick=()=>{localStorage.setItem(settledKey,new Date().toLocaleString());updateEnhancements()};
   if(!document.querySelector('#archiveControls')){
-    settlement.insertAdjacentHTML('beforeend','<div class="archive-controls" id="archiveControls"><div><b>Close a month safely</b><small>Creates a protected server backup, then downloads its CSV.</small></div><div><button id="archiveMonth" type="button">Settle & archive month</button><button class="ghost" id="restoreMonth" type="button">Restore month</button></div></div>');
+    settlement.insertAdjacentHTML('beforeend','<div class="archive-controls" id="archiveControls"><div><b>Close a month safely</b><small>Creates a private server backup, then downloads its CSV.</small></div><div><button id="archiveMonth" type="button">Settle & archive month</button><button class="ghost" id="restoreMonth" type="button">Restore month</button></div></div>');
     $('archiveMonth').onclick=settleSelectedMonth;
     $('restoreMonth').onclick=restoreArchivedMonth;
   }
@@ -71,12 +71,10 @@ function exportCurrentMonthCsv(){
 async function settleSelectedMonth(){
   const month=$('month').value;
   if(month==='all'){alert('Choose one month from the top-right filter before settling.');return}
-  if(!confirm('Settle '+month+'? A protected CSV archive will be created before this month is hidden from active transactions.'))return;
-  const pin=prompt('Enter the settlement PIN');
-  if(pin===null)return;
+  if(!confirm('Settle '+month+'? A private CSV archive will be created before this month is hidden from active transactions.'))return;
   const button=$('archiveMonth');button.disabled=true;
   try{
-    const response=await fetch('/api/settle-month',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({month,pin})});
+    const response=await fetch('/api/settle-month',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({month})});
     const result=await response.json();
     if(!response.ok)throw Error(result.error||'Could not settle this month');
     const download=document.createElement('a');
@@ -91,10 +89,9 @@ async function settleSelectedMonth(){
 async function restoreArchivedMonth(){
   const month=prompt('Enter the archived month to restore (YYYY/MM), for example 2083/08');
   if(month===null)return;
-  const pin=prompt('Enter the settlement PIN');
-  if(pin===null)return;
+  if(!confirm('Restore '+month.trim()+' to active transactions?'))return;
   try{
-    const response=await fetch('/api/settle-month',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({month:month.trim(),pin,action:'restore'})});
+    const response=await fetch('/api/settle-month',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({month:month.trim(),action:'restore'})});
     const result=await response.json();
     if(!response.ok)throw Error(result.error||'Could not restore this month');
     await load();

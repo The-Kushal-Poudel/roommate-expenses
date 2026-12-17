@@ -9,9 +9,7 @@ export default async function handler(req,res){
   if(req.method!=='POST')return res.status(405).end();
   try{
     const body=typeof req.body==='string'?JSON.parse(req.body):req.body;
-    const {month,pin,action='settle'}=body||{};
-    if(!process.env.SETTLEMENT_PIN)return res.status(503).json({error:'Settlement PIN is not configured'});
-    if(pin!==process.env.SETTLEMENT_PIN)return res.status(401).json({error:'Incorrect settlement PIN'});
+    const {month,action='settle'}=body||{};
     if(!/^\d{4}\/\d{2}$/.test(month))return res.status(400).json({error:'Choose one month before settling'});
     const metaPath='archives/meta/'+month+'.json';
     if(action==='restore'){

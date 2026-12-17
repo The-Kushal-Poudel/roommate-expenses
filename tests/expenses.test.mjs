@@ -13,3 +13,55 @@ test('the public dashboard allows unauthenticated editing', async () => {
   assert.doesNotMatch(api, /timingSafeEqual|HOUSEHOLD_PASSWORD|authorization/);
   assert.match(api, /@vercel\/blob/);
 });
+
+test('month archive and restore do not need a PIN and preserve private backups', async () => {
+  const [html, api] = await Promise.all([
+    readFile(new URL('../index.html', import.meta.url), 'utf8'),
+    readFile(new URL('../api/settle-month.js', import.meta.url), 'utf8'),
+  ]);
+  assert.doesNotMatch(html, /settlement PIN|\bpin\s*[:,}]/i);
+  assert.doesNotMatch(api, /SETTLEMENT_PIN|\bpin\b/i);
+  assert.match(html, /JSON\.stringify\(\{month\}\)/);
+  assert.match(html, /JSON\.stringify\(\{month:month\.trim\(\),action:'restore'\}\)/);
+
+  // Inject in-memory Blob mocks: no credentials, network calls, or live data.
+  const writes = [];
+  const source = api.replace("import { get, list, put } from '@vercel/blob';", '')
+    .replace('export default async function handler', 'return async function handler');
+  const handler = new Function('get', 'list', 'put', source)(
+    async () => { throw Error('Unexpected Blob read'); },
+    async () => ({blobs: [], hasMore: false}),
+    async (path, value, options) => { writes.push({path, value, options}); },
+  );
+  async function request(body) {
+    const res = {
+      statusCode: 200,
+      setHeader() {},
+      status(code) { this.statusCode = code; return this; },
+      json(value) { this.body = value; return this; },
+      end() { return this; },
+    };
+    await handler({method:'POST', body}, res);
+    return res;
+  }
+  const settled = await request({month:'2083/08'});
+  assert.equal(settled.statusCode, 200);
+  assert.equal(settled.body.ok, true);
+  assert.equal(writes.length, 2);
+  assert.match(writes[0].path, /^archives\/csv\/2083\/08-/);
+  assert.equal(writes[1].path, 'archives/meta/2083/08.json');
+  assert.equal(writes[0].options.access, 'private');
+  assert.equal(writes[1].options.access, 'private');
+
+  const restored = await request({month:'2083/08', action:'restore'});
+  assert.equal(restored.statusCode, 200);
+  assert.equal(restored.body.restored, true);
+  assert.equal(writes.length, 3);
+  assert.equal(writes[2].path, 'archives/meta/2083/08.json');
+  assert.equal(JSON.parse(writes[2].value).restored, true);
+  assert.equal(writes[2].options.access, 'private');
+
+  const invalid = await request({month:'all'});
+  assert.equal(invalid.statusCode, 400);
+  assert.equal(writes.length, 3);
+});
