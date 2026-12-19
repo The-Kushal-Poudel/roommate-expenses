@@ -139,6 +139,8 @@ function currentBsDate(){
 }
 async function load(){
   const version=++loadVersion;
+  $('refresh').disabled=true;
+  setStatus('','Syncing…');
   try{
     const records=await api();
     if(version!==loadVersion)return;
@@ -147,12 +149,14 @@ async function load(){
     const old=$('month').value,months=[...new Set(data.map(r=>r.date.slice(0,7)))].sort().reverse();
     $('month').innerHTML='<option value="all">All months</option>'+months.map(m=>'<option value="'+esc(m)+'">'+esc(m)+(m.endsWith('/08')?' · Mangsir':'')+'</option>').join('');
     $('month').value=months.includes(old)?old:'all';
-    setStatus('ok','Cloud synced · '+new Date().toLocaleTimeString());
+    setStatus('ok','Last synced · '+new Date().toLocaleTimeString());
     $('loadError').hidden=true;render();
   }catch(error){
     if(version!==loadVersion)return;
     setStatus('error','Sync failed');$('loadError').textContent=error.message+' · Select Refresh to retry.';$('loadError').hidden=false;
     if(!loaded)$('list').innerHTML='<div class="empty">Could not load expenses.</div>';
+  }finally{
+    if(version===loadVersion)$('refresh').disabled=false;
   }
 }
 function render(){
@@ -229,14 +233,15 @@ $('list').addEventListener('click',event=>{
 document.addEventListener('click',event=>document.querySelectorAll('.row-actions[open]').forEach(m=>{if(!m.contains(event.target))m.open=false}));
 $('month').onchange=()=>{showAll=false;render()};
 $('search').oninput=()=>{if(loaded){showAll=false;renderList()}};
-$('refresh').onclick=load;
+$('refresh').onclick=()=>{if(!$('refresh').disabled)load()};
 $('exportCsv').onclick=exportCurrentMonthCsv;
 $('archiveMonth').onclick=settleSelectedMonth;
 $('restoreMonth').onclick=restoreArchivedMonth;
 $('budgetAmount').onchange=event=>{if(event.target.checkValidity()&&Number(event.target.value)>0)localStorage.setItem(budgetKey,event.target.value);if(loaded)updateBudget()};
 $('settlementAction').onclick=()=>{localStorage.setItem(settledKey,new Date().toLocaleString());updateReviewed()};
 document.querySelectorAll('.nav-wrap a').forEach(a=>a.addEventListener('click',()=>{document.querySelectorAll('.nav-wrap a').forEach(x=>x.removeAttribute('aria-current'));a.setAttribute('aria-current','true')}));
-renderChips();updateReviewed();load();setInterval(()=>{if(!$('modal').open&&!document.querySelector('.row-actions[open]'))load()},20000);
+// Fetch once on opening the app, then only on manual refresh or after a successful change.
+renderChips();updateReviewed();load();
 </script>
 </body>
 </html>

@@ -65,3 +65,49 @@ test('month archive and restore do not need a PIN and preserve private backups',
   assert.equal(invalid.statusCode, 400);
   assert.equal(writes.length, 3);
 });
+
+
+test('dashboard syncs on demand without background Blob polling', async () => {
+  const html = await readFile(new URL('../index.html', import.meta.url), 'utf8');
+  assert.doesNotMatch(html, /\bsetInterval\s*\(/);
+  assert.match(html, /renderChips\(\);updateReviewed\(\);load\(\);/);
+  assert.match(html, /\$\('refresh'\)\.onclick=\(\)=>\{if\(!\$\('refresh'\)\.disabled\)load\(\)\}/);
+
+  // Run the actual loader with fake elements and deferred responses, not Blob.
+  const loader = html.slice(html.indexOf('async function load(){'), html.indexOf('function render(){'));
+  const elements = new Map();
+  const getElement = id => {
+    if (!elements.has(id)) elements.set(id, {value:'', disabled:false, hidden:false, innerHTML:'', textContent:''});
+    return elements.get(id);
+  };
+  getElement('month').value = 'all';
+  const pending = [];
+  let renders = 0;
+  const api = () => new Promise((resolve, reject) => pending.push({resolve,reject}));
+  const load = new Function('$','api','setStatus','esc','render',
+    'let data=[], loaded=false, loadVersion=0; '+loader+'; return load;'
+  )(getElement, api, () => {}, String, () => { renders++; });
+  const first = load();
+  assert.equal(pending.length, 1);
+  assert.equal(getElement('refresh').disabled, true);
+  pending[0].resolve([]);
+  await first;
+  assert.equal(getElement('refresh').disabled, false);
+  assert.equal(renders, 1);
+
+  // A post-change load must supersede any earlier response.
+  const old = load(), latest = load();
+  pending[1].resolve([]);
+  await old;
+  assert.equal(getElement('refresh').disabled, true);
+  pending[2].resolve([]);
+  await latest;
+  assert.equal(getElement('refresh').disabled, false);
+  assert.equal(renders, 2);
+
+  const failed = load();
+  pending[3].reject(Error('Offline'));
+  await failed;
+  assert.equal(getElement('refresh').disabled, false);
+  assert.equal(getElement('loadError').hidden, false);
+});
